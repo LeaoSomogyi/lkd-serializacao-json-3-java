@@ -386,6 +386,13 @@ pacotes da aplicação. Resumo para o post: **no Spring, metade da configuraçã
     *case-insensitive* e aceita. Diferença real, mantida de propósito.
 12. **Teste com acento e MockMvc.** `application/json` sai sem `charset`, e o `MockHttpServletResponse` decodifica
     em ISO-8859-1 por padrão: o "mecânico" vira lixo **só no teste**. Use `getContentAsString(StandardCharsets.UTF_8)`.
+13. **O Swagger mente sobre o mix-in.** A resposta real do `/api/json/showcase` traz `supplier: {"name", "country"}`,
+    mas o schema `VendorInfo` no `/swagger` mostra `legalName`, `country` e `internalCode`: o springdoc monta o
+    schema pela classe e não aplica o `@JacksonMixin`. Ou seja, a documentação anuncia um campo que a API nunca
+    devolve (e um campo interno que ela esconde de propósito). No .NET, o `Microsoft.AspNetCore.OpenApi` gera o
+    schema a partir do mesmo contrato do System.Text.Json (já com o modifier), e o `VendorInfo` aparece só com
+    `name` e `country`. Para corrigir aqui, os caminhos são um `ModelConverter` do springdoc ou um
+    `@Schema(implementation = ...)` no campo `supplier` apontando para um DTO só de documentação (não testados neste repo).
 
 ---
 
