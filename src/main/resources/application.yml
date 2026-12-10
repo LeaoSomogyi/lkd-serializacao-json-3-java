@@ -1,0 +1,68 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: lkd-serializacao-json-3-java
+  # Spring Boot 4: as propriedades de conexão saíram de spring.data.mongodb.* e foram para spring.mongodb.*
+  mongodb:
+    uri: ${MONGODB_URI:mongodb://localhost:27017/lkd}
+  data:
+    mongodb:
+      # O schema é o mesmo para Java e .NET: nenhum dos apps cria índices sozinho.
+      auto-index-creation: false
+  mvc:
+    problemdetails:
+      enabled: true
+
+  # ---------------------------------------------------------------------------------------------
+  # Configuração global do serializador (Jackson 3). "No Spring, metade disso é YAML."
+  # O que não tem propriedade fica em json/JsonConfig.java (um JsonMapperBuilderCustomizer).
+  # Equivalente .NET: Configuration/JsonConfiguration.cs (AddJsonOptions).
+  # ---------------------------------------------------------------------------------------------
+  jackson:
+    # null omitido na saída (discountPrice do showcase some). .NET: DefaultIgnoreCondition = WhenWritingNull.
+    default-property-inclusion: non_null
+    deserialization:
+      # Peça 3: propriedade desconhecida no request vira 400. O Jackson puro já falha por padrão,
+      # mas o Spring Boot DESLIGA isso; aqui religamos. .NET: UnmappedMemberHandling = Disallow.
+      fail-on-unknown-properties: true
+    mapper:
+      # Peça 4: com true, propriedades SEM @JsonView entrariam em QUALQUER view (vazamento silencioso).
+      # Já é false no Jackson 3, mas fica explícito porque é a pegadinha clássica do @JsonView.
+      default-view-inclusion: false
+      # Ordem das propriedades = ordem de declaração do record (igual ao System.Text.Json).
+      # O Jackson 3 mudou vários padrões (ver "O que mudou no Jackson 3" no README); fixar aqui deixa a
+      # saída estável independentemente do padrão da versão.
+      sort-properties-alphabetically: false
+    # O que o post cita e NÃO precisa de configuração no Jackson 3 (por isso não aparece aqui):
+    #   - enum como string (nome da constante: LOW_STOCK)          .NET: JsonStringEnumConverter
+    #   - acentos sem escape (UTF-8 cru)                            .NET: JavaScriptEncoder.Create(UnicodeRanges.All)
+    #   - Instant/LocalDate em ISO-8601 (java.time embutido, sem módulo JSR-310, WRITE_DATES_AS_TIMESTAMPS=false)
+    #   - discriminador fora de ordem (o Jackson bufferiza)         .NET: AllowOutOfOrderMetadataProperties = true
+
+# Swagger/OpenAPI (padrão da série): mesmas rotas do repo .NET, habilitado sempre.
+springdoc:
+  api-docs:
+    path: /openapi/v1.json
+  swagger-ui:
+    path: /swagger
+  # Sem isto as respostas aparecem como "*/*" no documento (os controllers não declaram "produces").
+  default-produces-media-type: application/json
+
+app:
+  # Chave exigida em POST/PUT/DELETE (header X-Api-Key). Sobrescreva com a env APP_API_KEY.
+  api-key: ${APP_API_KEY:lkd-demo-key}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+logging:
+  pattern:
+    # %X{correlationId} lê o MDC preenchido pelo CorrelationIdFilter
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %5p [%X{correlationId:--}] %-45.45logger{44} : %m%n"
+  level:
+    root: INFO
