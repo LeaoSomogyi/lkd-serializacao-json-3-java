@@ -24,8 +24,8 @@ spring:
     # null omitido na saída (discountPrice do showcase some). .NET: DefaultIgnoreCondition = WhenWritingNull.
     default-property-inclusion: non_null
     deserialization:
-      # Peça 3: propriedade desconhecida no request vira 400. O Jackson puro já falha por padrão,
-      # mas o Spring Boot DESLIGA isso; aqui religamos. .NET: UnmappedMemberHandling = Disallow.
+      # Peça 3: propriedade desconhecida no request vira 400. No Jackson 3 isso vem DESLIGADO por padrão
+      # (no Jackson 2 vinha ligado e o Boot desligava); aqui ligamos. .NET: UnmappedMemberHandling = Disallow.
       fail-on-unknown-properties: true
     mapper:
       # Peça 4: com true, propriedades SEM @JsonView entrariam em QUALQUER view (vazamento silencioso).

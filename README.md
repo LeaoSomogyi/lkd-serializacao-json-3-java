@@ -309,7 +309,7 @@ que o repo irmão precisa fazer para chegar ao mesmo JSON.
 | acentos sem escape (`mecânico`) | **padrão** (UTF-8 cru) | `JavaScriptEncoder.Create(UnicodeRanges.All)` — o padrão escapa tudo fora do ASCII |
 | datas ISO-8601 | **padrão do Jackson 3** (`Instant` → `...Z`, `LocalDate` → `2026-12-11`; java.time embutido, sem módulo) | padrão (`DateTime` UTC → `...Z`, `DateOnly` nativo) |
 | `BigDecimal` com a escala (`199.90`) | **padrão** | padrão (`decimal` guarda a escala) |
-| propriedade desconhecida → erro | `spring.jackson.deserialization.fail-on-unknown-properties: true` (o Boot desliga; o Jackson puro liga) | `UnmappedMemberHandling = Disallow` |
+| propriedade desconhecida → erro | `spring.jackson.deserialization.fail-on-unknown-properties: true` (desligado por padrão no Jackson 3, igual ao STJ) | `UnmappedMemberHandling = Disallow` |
 | propriedade duplicada → erro | `StreamReadFeature.STRICT_DUPLICATE_DETECTION` no `JsonMapperBuilderCustomizer` | `AllowDuplicateProperties = false` (novo no .NET 10) |
 | discriminador fora de ordem | **padrão** (o Jackson bufferiza) | `AllowOutOfOrderMetadataProperties = true` |
 | mix-in | `@JacksonMixin` (o Boot acha no scan) | modifier de `IJsonTypeInfoResolver` (à mão) |
@@ -322,7 +322,7 @@ spring:
   jackson:
     default-property-inclusion: non_null            # null some do JSON
     deserialization:
-      fail-on-unknown-properties: true              # o Boot desliga; a API estrita religa
+      fail-on-unknown-properties: true              # desligado por padrão no Jackson 3; a API estrita liga
     mapper:
       default-view-inclusion: false                 # sem @JsonView = fora de qualquer view
       sort-properties-alphabetically: false         # ordem de declaração (igual ao STJ)
@@ -355,9 +355,11 @@ pacotes da aplicação. Resumo para o post: **no Spring, metade da configuraçã
    `com.fasterxml.jackson.annotation` (`@JsonView`, `@JsonTypeInfo`, `@JsonProperty`). Se alguma biblioteca ainda
    trouxer o Jackson 2 (`com.fasterxml.jackson.databind`), um import errado **compila e não faz nada**: o Spring MVC
    usa o `JsonMapper` do Jackson 3. Confira com `mvn dependency:tree -Dincludes=com.fasterxml.jackson.core`.
-2. **O Spring Boot desliga `FAIL_ON_UNKNOWN_PROPERTIES`** (o Jackson puro liga). Uma API estrita precisa religar
-   no YAML. O [`JacksonDefaultsTest`](src/test/java/br/com/leaosomogyi/lkd/serializacaojson/json/JacksonDefaultsTest.java)
-   mostra o Jackson puro falhando sem configuração nenhuma.
+2. **No Jackson 3, `FAIL_ON_UNKNOWN_PROPERTIES` vem desligado por padrão** (no Jackson 2 vinha ligado, e era o
+   Spring Boot quem desligava). Quem migra achando que "o Jackson é estrito e o Boot afrouxa" erra a premissa: agora
+   o Jackson 3 puro aceita campo desconhecido, igual ao System.Text.Json. Uma API estrita precisa ligar no YAML. O
+   [`JacksonDefaultsTest`](src/test/java/br/com/leaosomogyi/lkd/serializacaojson/json/JacksonDefaultsTest.java)
+   prova o padrão (o CI derrubou a primeira versão deste teste, que esperava a exceção).
 3. **`@JsonView` + `default-view-inclusion`.** Com `true`, uma propriedade **sem** `@JsonView` entra em **toda** view:
    um campo novo esquecido sem anotação vaza no `/summary`. Deixe `false` explícito.
 4. **`@WebMvcTest` e a configuração do Jackson.** O slice inclui a auto-configuração do Jackson (e lê o
@@ -463,7 +465,7 @@ Nenhum teste depende de Mongo no ar. O job `docker-smoke` do CI cobre o Mongo de
 |---|---|---|
 | [`JsonApiTest`](src/test/java/br/com/leaosomogyi/lkd/serializacaojson/JsonApiTest.java) | `@SpringBootTest` + MockMvc | showcase igual ao contrato (árvore JSON + trechos crus), quote (express, pickup, fora de ordem, tipo desconhecido/ausente), entrada estrita (unknown/duplicate/malformed com `reason`, também no PUT), validação continua sendo validação, escala `199.90`, summary com 3 chaves, stream (`asyncDispatch`, `limit`, ordem e **stream fechado**) |
 | [`BootJsonMapperTest`](src/test/java/br/com/leaosomogyi/lkd/serializacaojson/json/BootJsonMapperTest.java) | `@SpringBootTest` (sem HTTP) | o `JsonMapper` do Boot: mix-in detectado, `null` omitido, desconhecida e duplicada recusadas, escala do decimal na leitura |
-| [`JacksonDefaultsTest`](src/test/java/br/com/leaosomogyi/lkd/serializacaojson/json/JacksonDefaultsTest.java) | unitário | padrões do Jackson 3 puro: `Instant`/`LocalDate` ISO, enum pelo nome, acento cru, escala do `BigDecimal`, desconhecida falha, duplicada passa |
+| [`JacksonDefaultsTest`](src/test/java/br/com/leaosomogyi/lkd/serializacaojson/json/JacksonDefaultsTest.java) | unitário | padrões do Jackson 3 puro: `Instant`/`LocalDate` ISO, enum pelo nome, acento cru, escala do `BigDecimal`, desconhecida e duplicada passam caladas |
 | [`JsonErrorClassifierTest`](src/test/java/br/com/leaosomogyi/lkd/serializacaojson/json/JsonErrorClassifierTest.java) | unitário | classificação com exceções **reais** do Jackson 3 (geradas no teste), inclusive embrulhadas pelo Spring |
 | [`ProductControllerTest`](src/test/java/br/com/leaosomogyi/lkd/serializacaojson/controller/ProductControllerTest.java) | `@WebMvcTest` + `@MockitoBean` | contrato do CRUD, `@JsonView` no slice, 401/400/404/500 ProblemDetail, correlation id inseguro → UUID |
 | [`OpenApiTest`](src/test/java/br/com/leaosomogyi/lkd/serializacaojson/config/OpenApiTest.java) | `@SpringBootTest` | documento, esquema `ApiKey` só nas escritas, 201/204, `/stream` documentado como array, redirect do `/swagger` |

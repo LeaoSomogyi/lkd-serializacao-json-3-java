@@ -10,7 +10,6 @@ import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 
 import br.com.leaosomogyi.lkd.serializacaojson.domain.Availability;
-import tools.jackson.databind.exc.UnrecognizedPropertyException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -50,10 +49,12 @@ class JacksonDefaultsTest {
     }
 
     @Test
-    void plainJacksonFailsOnUnknownProperties() {
-        // O Jackson puro já é estrito aqui; quem afrouxa é o Spring Boot (por isso o application.yml religa)
-        assertThatThrownBy(() -> plain.readValue("{\"name\":\"a\",\"color\":\"x\"}", Person.class))
-                .isInstanceOf(UnrecognizedPropertyException.class);
+    void plainJackson3IgnoresUnknownPropertiesByDefault() throws Exception {
+        // Mudança do Jackson 3: FAIL_ON_UNKNOWN_PROPERTIES passou a vir DESLIGADO por padrão (no Jackson 2 vinha ligado
+        // e era o Spring Boot quem desligava). Igual ao System.Text.Json: a API estrita precisa ligar de propósito.
+        // (Descoberto no CI: a versão anterior deste teste esperava a exceção.)
+        assertThat(plain.isEnabled(tools.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)).isFalse();
+        assertThat(plain.readValue("{\"name\":\"a\",\"color\":\"x\"}", Person.class).name()).isEqualTo("a");
     }
 
     @Test
