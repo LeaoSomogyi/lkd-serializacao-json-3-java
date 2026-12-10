@@ -532,18 +532,28 @@ docker compose --profile perf run --rm k6
 
 ### Resultados
 
-_(preenchido após a validação local)_
+Medido em 10/12/2026 num Apple M5 (10 núcleos, 16 GB), macOS 27.2.1, Docker 29.9.3 (VM com ~8 GB), Java 25 / Spring Boot 4.2.0, MongoDB 8.3.17, k6 2.4.0, notebook na tomada.
+
+**Rodada fria e rodada quente** (uma medição de cada, no mesmo container, banco zerado antes da fria; latências em ms; `req/s` é por endpoint):
 
 | Cenário | Endpoint | avg | p50 | p95 | p99 | req/s |
 |---|---|---|---|---|---|---|
-| Frio | `GET /api/products/{id}` | | | | | |
-| Frio | `GET /api/json/showcase` | | | | | |
-| Frio | `POST /api/json/shipping/quote` | | | | | |
-| Frio | `GET /api/products/stream` | | | | | |
-| Quente | `GET /api/products/{id}` | | | | | |
-| Quente | `GET /api/json/showcase` | | | | | |
-| Quente | `POST /api/json/shipping/quote` | | | | | |
-| Quente | `GET /api/products/stream` | | | | | |
+| Frio | `GET /api/products/{id}` | 12,08 | 2,72 | 76,14 | 86,88 | 965 |
+| Frio | `GET /api/json/showcase` | 7,38 | 1,49 | 70,61 | 81,05 | 965 |
+| Frio | `POST /api/json/shipping/quote` | 6,79 | 1,50 | 69,45 | 81,22 | 965 |
+| Frio | `GET /api/products/stream` | 23,38 | 6,11 | 91,14 | 181,54 | 965 |
+| Quente | `GET /api/products/{id}` | 3,74 | 1,18 | 6,44 | 63,25 | 3.260 |
+| Quente | `GET /api/json/showcase` | 2,35 | 0,69 | 2,96 | 59,41 | 3.260 |
+| Quente | `POST /api/json/shipping/quote` | 2,20 | 0,68 | 2,76 | 58,15 | 3.260 |
+| Quente | `GET /api/products/stream` | 6,85 | 2,97 | 55,74 | 66,00 | 3.260 |
+
+**Número usado no [artigo da série](https://github.com/LeaoSomogyi/lkd-java-vs-net-posts/tree/main/posts/03-serializacao-json)** (carga inteira, os 4 endpoints juntos): mediana de 4 rodadas, cada uma em container novo, depois de 1 de warmup descartada.
+
+| req/s | p50 | p95 | p99 | req/s (mín–máx) | p99 (mín–máx) |
+|---|---|---|---|---|---|
+| 3.478 | 2,87 ms | 79,72 ms | 99,15 ms | 3.346–3.933 | 94,73–99,79 ms |
+
+> Como cada rodada da mediana começa com a JVM recém-iniciada, ela fica perto da rodada **fria**. Com o container já aquecido, o throughput desta medição foi cerca de 3,4 vezes maior.
 
 ---
 
